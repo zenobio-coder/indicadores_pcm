@@ -1,0 +1,711 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Dashboard de Manutenção · SAP PM · Halex Istar</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;600;700;800&display=swap" rel="stylesheet" />
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<style>
+  :root {
+    --azul: #14628F; --rubi: #D23F71; --cinza: #636260; --azul-claro: #94D4EB;
+    --azul-profundo: #062F46; --azul-capa: #0E4261; --azul-tabela: #135379;
+    --tinta: #444443; --mudo: #9C9A98; --borda: #DCE6EE; --superficie: #F2F5F8;
+    --azul50: #E8F5FB; --fundo: #FAFAFA;
+    --ok: #8FBF6B; --atencao: #E0A800; --alerta: #D98A4A;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: Tahoma, Verdana, system-ui, sans-serif; color: var(--tinta); background: var(--fundo); font-size: 14px; }
+  h1, h2, h3, .mont { font-family: Montserrat, Tahoma, sans-serif; }
+  .eyebrow { font-family: Montserrat, sans-serif; font-weight: 700; font-size: 10.5px; letter-spacing: 2.2px; text-transform: uppercase; color: var(--rubi); }
+  .label { font-family: Montserrat, sans-serif; font-weight: 700; font-size: 8.5px; letter-spacing: 1px; text-transform: uppercase; color: var(--mudo); }
+
+  /* Cabeçalho escuro (padrão capa) */
+  header.topo { background: var(--azul-profundo); color: #fff; padding: 18px 28px; position: relative; overflow: hidden; }
+  header.topo .fundo2 { position: absolute; inset: 0; background: var(--azul-capa); opacity: .35; pointer-events: none; }
+  .topo-inner { position: relative; display: flex; flex-wrap: wrap; gap: 14px; align-items: center; justify-content: space-between; }
+  .marca { font-family: Montserrat, sans-serif; font-weight: 800; font-size: 15px; letter-spacing: .5px; }
+  .marca small { display: block; font-weight: 600; font-size: 10px; color: var(--azul-claro); letter-spacing: 1.5px; }
+  .topo h1 { margin: 6px 0 2px; font-size: 22px; font-weight: 700; }
+  .topo p { margin: 0; color: #CFE2EE; font-style: italic; font-size: 13px; }
+  .hexbtn { display: inline-flex; align-items: center; gap: 6px; font-family: Montserrat, sans-serif; font-weight: 700; font-size: 12px; padding: 9px 14px; border-radius: 6px; cursor: pointer; border: 1px solid var(--azul-claro); background: transparent; color: #fff; }
+  .hexbtn:hover { background: rgba(148,212,235,.15); }
+  .hexbtn.primario { background: var(--rubi); border-color: var(--rubi); }
+  .hexbtn.primario:hover { background: #b93463; }
+  .hexbtn input { display: none; }
+
+  .aviso { margin: 14px 28px 0; font-size: 12px; color: #7A4B00; background: #FFF6DA; border: 1px solid #E0A800; border-radius: 6px; padding: 8px 12px; }
+  #status { margin: 8px 28px 0; font-size: 12px; color: var(--cinza); min-height: 16px; }
+  #status.erro { color: var(--rubi); font-weight: 700; }
+
+  /* Filtros */
+  .filtros { position: sticky; top: 0; z-index: 20; background: #fff; border-bottom: 1px solid var(--borda); padding: 12px 28px; display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; margin-top: 12px; box-shadow: 0 2px 10px rgba(6,47,70,.06); }
+  .filtros label { font-size: 10.5px; color: var(--cinza); display: flex; flex-direction: column; gap: 3px; font-family: Montserrat, sans-serif; font-weight: 600; }
+  select, input[type=date], input[type=search] { font: inherit; font-size: 13px; padding: 6px 8px; border: 1px solid var(--borda); border-radius: 6px; background: #fff; color: var(--tinta); }
+  .btn-sec { font-family: Montserrat, sans-serif; font-weight: 600; font-size: 12px; border: 1px solid var(--azul); color: var(--azul); background: #fff; border-radius: 6px; padding: 7px 10px; cursor: pointer; align-self: end; }
+  .btn-sec:hover { background: var(--azul50); }
+
+  /* Abas */
+  nav.abas { display: flex; flex-wrap: wrap; gap: 6px; padding: 16px 28px 0; }
+  .aba { font-family: Montserrat, sans-serif; font-weight: 700; font-size: 12px; padding: 10px 16px; border-radius: 8px 8px 0 0; border: 1px solid var(--borda); border-bottom: none; background: #fff; color: var(--cinza); cursor: pointer; }
+  .aba[aria-selected=true] { background: var(--azul); color: #fff; border-color: var(--azul); }
+
+  main { padding: 0 28px 40px; }
+  .secao { display: none; padding-top: 18px; }
+  .secao.ativa { display: block; }
+
+  /* Componentes */
+  .card { background: #fff; border: 1px solid var(--borda); border-radius: 10px; box-shadow: 0 4px 15px rgba(6,47,70,.08); overflow: hidden; }
+  .card-head { background: var(--azul); color: #fff; font-family: Montserrat, sans-serif; font-weight: 700; font-size: 11px; letter-spacing: 1px; text-transform: uppercase; padding: 9px 14px; }
+  .card-body { padding: 14px; }
+  .grid-kpi { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; }
+  .kpi { background: #fff; border: 1px solid var(--borda); border-radius: 10px; padding: 14px; box-shadow: 0 4px 15px rgba(6,47,70,.06); position: relative; }
+  .kpi .valor { font-family: Montserrat, sans-serif; font-weight: 800; font-size: 24px; color: var(--azul); margin-top: 4px; }
+  .kpi .legenda { font-size: 11.5px; color: var(--cinza); }
+  .kpi .barra { width: 50px; height: 3px; background: var(--rubi); margin: 8px 0 6px; }
+  .semaforo { display: inline-block; font-family: Montserrat, sans-serif; font-weight: 700; font-size: 10px; padding: 3px 8px; border-radius: 999px; color: #fff; letter-spacing: .5px; }
+  .sem-verde { background: #5E9A3C; }
+  .sem-amarelo { background: var(--atencao); color: #3a2a00; }
+  .sem-vermelho { background: var(--rubi); }
+  .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 14px; margin-top: 14px; }
+  .grafico { height: 260px; position: relative; }
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+  .stat { background: #fff; border: 1px solid var(--borda); border-radius: 8px; padding: 10px 12px; }
+  .stat .v { font-family: Montserrat, sans-serif; font-weight: 800; font-size: 18px; color: var(--azul); }
+  .alerta-sla { background: #FFF6DA; border: 1px solid var(--atencao); color: #5a4300; border-radius: 8px; padding: 10px 14px; font-size: 12.5px; margin-bottom: 12px; }
+  .callout { background: var(--superficie); border-left: 6px solid var(--rubi); border-radius: 6px; padding: 12px 14px; margin-top: 14px; }
+  .callout .eyebrow { font-size: 9.5px; }
+  .callout p.frase { font-family: Montserrat, sans-serif; font-weight: 700; color: var(--azul); font-size: 14px; margin: 4px 0; }
+
+  /* Tabelas */
+  .tabela-wrap { overflow: auto; max-height: 480px; }
+  table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  thead th { position: sticky; top: 0; background: var(--azul-tabela); color: #fff; font-family: Montserrat, sans-serif; font-weight: 600; font-size: 10px; text-align: left; padding: 8px 10px; white-space: nowrap; }
+  tbody td { padding: 7px 10px; border-bottom: 1px solid #eef2f6; color: var(--tinta); }
+  tbody tr:nth-child(even) td { background: var(--superficie); }
+  td.num, th.num { text-align: right; }
+  .faixa { font-family: Montserrat, sans-serif; font-weight: 700; font-size: 10px; padding: 2px 7px; border-radius: 4px; }
+  .f0 { background: #E4F1D8; color: #3d6b22; }
+  .f1 { background: #FFF1C7; color: #6b4f00; }
+  .f2 { background: #FBE0C9; color: #7a3d0a; }
+  .f3 { background: #F8D0DC; color: #7d1737; }
+  .vazio { color: var(--mudo); font-style: italic; text-align: center; padding: 16px; }
+  .rodape { margin-top: 26px; font-size: 10.5px; color: var(--mudo); border-top: 1px solid var(--borda); padding-top: 10px; }
+  .toolbar { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px; align-items: center; margin-bottom: 10px; }
+</style>
+</head>
+<body>
+
+<header class="topo">
+  <div class="fundo2"></div>
+  <div class="topo-inner">
+    <div>
+      <div class="marca">HALEX ISTAR<small>FILIAL NORDESTE · EUSÉBIO/CE</small></div>
+      <h1>Dashboard de Manutenção · SAP PM</h1>
+      <p>IW38 (ordens) × IW28 (notas) · processamento local no navegador, sem backend</p>
+    </div>
+    <div style="display:flex;flex-wrap:wrap;gap:8px">
+      <label class="hexbtn">Carregar IW38 (.xlsx/.csv)<input id="file-iw38" type="file" accept=".xlsx,.xls,.csv" /></label>
+      <label class="hexbtn">Carregar IW28 (.xlsx/.csv)<input id="file-iw28" type="file" accept=".xlsx,.xls,.csv" /></label>
+      <button id="btn-demo" class="hexbtn primario">Dados de demonstração</button>
+    </div>
+  </div>
+</header>
+
+<div class="aviso">⚠️ Dados de demonstração gerados automaticamente. Carregue as planilhas IW38 e IW28 para análise real.</div>
+<div id="status"></div>
+
+<section class="filtros" aria-label="Filtros">
+  <label>Centro de trabalho<select id="f-centro"></select></label>
+  <label>Tipo de ordem
+    <select id="f-tipo">
+      <option value="">Todos</option>
+      <option>Preventiva</option>
+      <option>Corretiva Programada</option>
+      <option>Emergencial</option>
+      <option>Outras</option>
+    </select>
+  </label>
+  <label>Conclusão
+    <select id="f-status">
+      <option value="">Todas</option>
+      <option value="conc">Concluídas (CONF/CNPA)</option>
+      <option value="pend">Não concluídas</option>
+    </select>
+  </label>
+  <label>Início do período<input type="date" id="f-ini" /></label>
+  <label>Fim do período<input type="date" id="f-fim" /></label>
+  <button id="f-limpar" class="btn-sec">Limpar filtros</button>
+</section>
+
+<nav class="abas" role="tablist">
+  <button class="aba" role="tab" data-tab="sec-exec" aria-selected="true">1. Executivo</button>
+  <button class="aba" role="tab" data-tab="sec-pcm" aria-selected="false">2. PCM (IW28)</button>
+  <button class="aba" role="tab" data-tab="sec-exec-backlog" aria-selected="false">3. Execução &amp; Backlog (IW38)</button>
+  <button class="aba" role="tab" data-tab="sec-ativos" aria-selected="false">4. Ativos (Pareto)</button>
+</nav>
+
+<main>
+
+  <!-- 1. EXECUTIVO -->
+  <section id="sec-exec" class="secao ativa">
+    <div class="eyebrow">Executivo · Indicadores-chave</div>
+    <h2 class="mont" style="font-size:20px;color:var(--azul);margin:4px 0 14px">Preventiva e conclusão definem o desempenho do período</h2>
+    <div id="kpi-exec" class="grid-kpi"></div>
+    <div class="grid-2">
+      <div class="card"><div class="card-head">Preventiva × Corretiva Programada × Emergencial</div><div class="card-body"><div class="grafico"><canvas id="ch-tipo"></canvas></div></div></div>
+      <div class="card"><div class="card-head">Concluídas × Pendentes</div><div class="card-body"><div class="grafico"><canvas id="ch-status"></canvas></div></div></div>
+    </div>
+    <div class="callout">
+      <div class="eyebrow">Ponto de atenção</div>
+      <p class="frase" id="frase-exec"></p>
+      <p style="margin:0;font-size:12px;color:var(--cinza)">Semáforo: verde = dentro da meta; amarelo = atenção; vermelho = fora da meta. Estado é sempre indicado por texto, não só por cor.</p>
+    </div>
+  </section>
+
+  <!-- 2. PCM -->
+  <section id="sec-pcm" class="secao">
+    <div class="eyebrow">PCM · IW28</div>
+    <h2 class="mont" style="font-size:20px;color:var(--azul);margin:4px 0 12px">Conversão de notas em ordens e tempo de triagem</h2>
+    <div id="alerta-sla" class="alerta-sla"></div>
+    <div id="stats-pcm" class="stats"></div>
+    <div class="grid-2">
+      <div class="card"><div class="card-head">Notas com × sem ordem associada</div><div class="card-body"><div class="grafico"><canvas id="ch-notas-os"></canvas></div></div></div>
+      <div class="card"><div class="card-head">Distribuição por status de nota</div><div class="card-body"><div class="grafico"><canvas id="ch-notas-status"></canvas></div></div></div>
+    </div>
+    <div class="card" style="margin-top:14px">
+      <div class="card-head">Notas sem ordem associada (top 20 por idade)</div>
+      <div class="tabela-wrap">
+        <table>
+          <thead><tr><th>Nota</th><th>Data</th><th class="num">Idade (d)</th><th>Faixa</th><th>Descrição</th><th>Equipamento</th><th>Status</th></tr></thead>
+          <tbody id="tb-pcm"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3. EXECUÇÃO & BACKLOG -->
+  <section id="sec-exec-backlog" class="secao">
+    <div class="eyebrow">Execução &amp; Backlog · IW38</div>
+    <h2 class="mont" style="font-size:20px;color:var(--azul);margin:4px 0 12px">Carga por centro de trabalho e envelhecimento das pendentes</h2>
+    <div class="grid-2" style="margin-top:0">
+      <div class="card"><div class="card-head">Ordens por centro de trabalho</div><div class="card-body"><div class="grafico"><canvas id="ch-centro"></canvas></div></div></div>
+      <div class="card"><div class="card-head">Aging das pendentes</div><div class="card-body"><div class="grafico"><canvas id="ch-aging"></canvas></div></div></div>
+    </div>
+    <div class="card" style="margin-top:14px">
+      <div class="card-head">Ordens não concluídas e emergenciais</div>
+      <div class="card-body">
+        <div class="toolbar">
+          <span id="cont-exec" style="font-size:12px;color:var(--cinza)"></span>
+          <input id="busca" type="search" placeholder="Buscar ordem, equipamento, texto..." style="width:280px" />
+        </div>
+        <div class="tabela-wrap">
+          <table>
+            <thead><tr><th>Ordem</th><th>Data-base</th><th class="num">Idade (d)</th><th>Faixa</th><th>Classe</th><th>Centro</th><th>Status sist.</th><th>Status usu.</th><th>Equipamento</th><th>Texto</th></tr></thead>
+            <tbody id="tb-exec"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 4. ATIVOS -->
+  <section id="sec-ativos" class="secao">
+    <div class="eyebrow">Ativos · Pareto</div>
+    <h2 class="mont" style="font-size:20px;color:var(--azul);margin:4px 0 12px">Poucos equipamentos concentram a maior parte das ocorrências</h2>
+    <div class="card">
+      <div class="card-head">Pareto de equipamentos (corretivas + emergenciais + notas)</div>
+      <div class="card-body">
+        <p style="font-size:12px;color:var(--cinza);margin:0 0 8px">Ocorrências = OS Corretiva Programada + OS Emergencial + notas do equipamento. A linha mostra o % acumulado.</p>
+        <div class="grafico" style="height:320px"><canvas id="ch-pareto"></canvas></div>
+      </div>
+    </div>
+    <div class="card" style="margin-top:14px">
+      <div class="card-head">Detalhe do Pareto (top 10)</div>
+      <div class="tabela-wrap">
+        <table>
+          <thead><tr><th>Equipamento / Local</th><th class="num">Emergenciais</th><th class="num">Corretivas Prog.</th><th class="num">Notas</th><th class="num">Total</th><th class="num">% acumulado</th></tr></thead>
+          <tbody id="tb-ativos"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <div class="rodape">Documento confidencial — não compartilhar com terceiros · Halex Istar — Filial Nordeste — Eusébio/CE</div>
+</main>
+
+<script>
+/* ===================== 1. CONFIGURAÇÃO ===================== */
+const CFG = { SLA_DIAS: 2 };
+const TODAY = new Date();
+const CLASSES = ['Preventiva', 'Corretiva Programada', 'Emergencial', 'Outras'];
+const CLASS_COR = ['#8FBF6B', '#14628F', '#D23F71', '#ADB9CA'];
+const FAIXA_LBL = ['Normal', 'Atenção', 'Crítico', 'Prioridade'];
+const FAIXA_COR = ['#8FBF6B', '#E0A800', '#D98A4A', '#D23F71'];
+const FAIXA_CLS = ['f0', 'f1', 'f2', 'f3'];
+const COR_SERIE = ['#2E4A6B', '#6F8FBF', '#D23F71', '#94D4EB', '#ADB9CA'];
+
+const charts = {};
+let RAW_ORD = [], RAW_NOTA = [], ORDERS = [], NOTES = [];
+const F = { centro: '', tipo: '', status: '', ini: '', fim: '' };
+
+/* ===================== 2. UTILITÁRIOS ===================== */
+const norm = s => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+  .replace(/[-_]/g, ' ').replace(/\s+/g, ' ').trim();
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const P = (n, d) => d ? Math.round(n / d * 100) : null;
+const fmtNum = n => n.toLocaleString('pt-BR');
+const fmtData = d => d ? d.toLocaleDateString('pt-BR') : '—';
+const dayStart = d => new Date(d.getFullYear(), d.getMonth(), d.getDate());
+const dayDiff = (a, b) => Math.round((dayStart(b) - dayStart(a)) / 86400000);
+const tr = cells => '<tr>' + cells.map(c => `<td>${c}</td>`).join('') + '</tr>';
+const msg = (texto, erro = false) => {
+  const el = document.getElementById('status');
+  el.textContent = texto;
+  el.className = erro ? 'erro' : '';
+};
+
+function toDate(v) {
+  if (v === '' || v == null) return null;
+  if (v instanceof Date) return isNaN(v) ? null : v;
+  if (typeof v === 'number') {
+    const u = new Date(Math.round((v - 25569) * 86400000));
+    return new Date(u.getUTCFullYear(), u.getUTCMonth(), u.getUTCDate());
+  }
+  const s = String(v).trim();
+  const m = s.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{2,4})/);
+  if (m) { let y = +m[3]; if (y < 100) y += 2000; return new Date(y, +m[2] - 1, +m[1]); }
+  const d = new Date(s);
+  return isNaN(d) ? null : d;
+}
+
+// Aging: 0–2 Normal | 3–7 Atenção | 8–15 Crítico | >15 Prioridade
+function faixa(dias) {
+  if (dias == null) return null;
+  if (dias <= 2) return 0;
+  if (dias <= 7) return 1;
+  if (dias <= 15) return 2;
+  return 3;
+}
+const faixaBadge = dias => {
+  const f = faixa(dias);
+  return f == null ? '—' : `<span class="faixa ${FAIXA_CLS[f]}">${FAIXA_LBL[f]}</span>`;
+};
+
+// Semáforo: 'verde' | 'amarelo' | 'vermelho'
+function sem(v, verde, amarelo, maiorMelhor = true) {
+  if (v == null) return 'amarelo';
+  if (maiorMelhor) return v >= verde ? 'verde' : v >= amarelo ? 'amarelo' : 'vermelho';
+  return v <= verde ? 'verde' : v <= amarelo ? 'amarelo' : 'vermelho';
+}
+const SEM_TXT = { verde: 'NA META', amarelo: 'ATENÇÃO', vermelho: 'FORA DA META' };
+
+function chart(id, cfg) {
+  if (charts[id]) charts[id].destroy();
+  charts[id] = new Chart(document.getElementById(id), cfg);
+}
+Chart.defaults.maintainAspectRatio = false;
+Chart.defaults.font.family = 'Tahoma, Verdana, sans-serif';
+Chart.defaults.color = '#444443';
+
+/* ===================== 3. LEITURA E MAPEAMENTO ===================== */
+const SPEC_ORD = {
+  ordem: ['numero da ordem'], dataBase: ['data base inicio'],
+  plano: ['numero do plano de manutencao', 'numero do plano'], notaAssoc: ['numero da nota associada'],
+  local: ['local de instalacao'], equip: ['denominacao do equipamento'], texto: ['texto breve'],
+  stSis: ['status do sistema'], stUsu: ['status do usuario'], tipo: ['tipo de ordem'],
+  planej: ['centro planejador'], centro: ['centro de trabalho responsavel']
+};
+const SPEC_NOTA = {
+  nota: ['numero da nota'], dataNota: ['data da nota'], ordemAssoc: ['numero da ordem associada'],
+  descricao: ['descricao da falha', 'descricao'], equip: ['equipamento'], criador: ['criador da nota'],
+  notificador: ['notificador'], centro: ['centro de trabalho responsavel'], stSis: ['status do sistema'],
+  stUsu: ['status do usuario'], modEm: ['modificado em']
+};
+
+function findHeader(headers, keys) {
+  for (const k of keys) { const h = headers.find(h => norm(h) === k); if (h) return h; }
+  for (const k of keys) { const h = headers.find(h => norm(h).includes(k)); if (h) return h; }
+  return null;
+}
+function mapRows(rows, spec) {
+  if (!rows.length) return { rows: [], missing: [] };
+  const headers = Object.keys(rows[0]);
+  const idx = {};
+  for (const [campo, keys] of Object.entries(spec)) idx[campo] = findHeader(headers, keys);
+  const missing = Object.entries(idx).filter(([, h]) => !h).map(([c]) => c);
+  const out = rows.map(r => { const o = {}; for (const c in idx) o[c] = idx[c] ? r[idx[c]] : ''; return o; });
+  return { rows: out, missing };
+}
+async function lerPlanilha(file) {
+  const wb = XLSX.read(await file.arrayBuffer(), { type: 'array', cellDates: true });
+  return XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { defval: '' });
+}
+
+/* ===================== 4. REGRAS DE NEGÓCIO ===================== */
+function enrichOrder(o) {
+  const sis = String(o.stSis).toUpperCase();
+  const usu = String(o.stUsu).toUpperCase();
+  const tipo = String(o.tipo).toUpperCase();
+  const concluida = /\b(CONF|CNPA)\b/.test(sis);
+  let classe = 'Outras';
+  if (tipo.includes('OM01') && usu.includes('OCPG')) classe = 'Corretiva Programada';
+  else if (tipo.includes('OM01') && usu.includes('OCEM')) classe = 'Emergencial';
+  else if (tipo.includes('OM02') && usu.includes('OCPG')) classe = 'Preventiva';
+  const base = toDate(o.dataBase);
+  const idade = base ? dayDiff(base, TODAY) : null;
+  return {
+    ...o,
+    id: String(o.ordem).trim(),
+    concluida, classe, base, idade,
+    faixa: concluida ? null : faixa(idade),
+    equipKey: String(o.equip || o.local || 'N/D').trim() || 'N/D',
+    centroKey: String(o.centro || 'N/D').trim() || 'N/D'
+  };
+}
+function enrichNota(n, ordMap) {
+  const ord = String(n.ordemAssoc).trim();
+  const temOrdem = ord !== '' && ord !== '0';
+  const dn = toDate(n.dataNota);
+  const me = toDate(n.modEm);
+  const m = String(n.stSis).toUpperCase().match(/\b(MSPR|MSPN|MSEN|ORDA|MSIM)\b/);
+  return {
+    ...n,
+    id: String(n.nota).trim(),
+    temOrdem, dn, me,
+    sla: dn && me ? dayDiff(dn, me) : null,   // aproximação (Modificado em)
+    idade: dn ? dayDiff(dn, TODAY) : null,
+    ordemRef: temOrdem ? (ordMap.get(ord) || null) : null,  // cruzamento IW28 × IW38
+    centroKey: String(n.centro || 'N/D').trim() || 'N/D',
+    statusKey: m ? m[1] : 'OUTRO'
+  };
+}
+function rebuild() {
+  ORDERS = RAW_ORD.map(enrichOrder);
+  const ordMap = new Map(ORDERS.map(o => [o.id, o]));
+  NOTES = RAW_NOTA.map(n => enrichNota(n, ordMap));
+  popularCentros();
+  render();
+}
+
+/* ===================== 5. FILTROS ===================== */
+function inPeriodo(d) {
+  if (!F.ini && !F.fim) return true;
+  if (!d) return false;
+  if (F.ini && d < new Date(F.ini + 'T00:00:00')) return false;
+  if (F.fim && d > new Date(F.fim + 'T23:59:59')) return false;
+  return true;
+}
+function filtrarOrdens() {
+  return ORDERS.filter(o =>
+    (!F.centro || o.centroKey === F.centro) &&
+    (!F.tipo || o.classe === F.tipo) &&
+    (!F.status || (F.status === 'conc') === o.concluida) &&
+    inPeriodo(o.base));
+}
+function filtrarNotas() {
+  return NOTES.filter(n => (!F.centro || n.centroKey === F.centro) && inPeriodo(n.dn));
+}
+function popularCentros() {
+  const sel = document.getElementById('f-centro');
+  const atual = sel.value;
+  const lista = [...new Set([...ORDERS.map(o => o.centroKey), ...NOTES.map(n => n.centroKey)])].sort();
+  sel.innerHTML = '<option value="">Todos</option>' + lista.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join('');
+  sel.value = lista.includes(atual) ? atual : '';
+  F.centro = sel.value;
+}
+
+/* ===================== 6. EXECUTIVO ===================== */
+const kpiCard = k => `<div class="kpi">
+  <div class="label">${k.t}</div>
+  <div class="valor">${k.v == null ? '—' : k.v + '%'}</div>
+  <div class="barra"></div>
+  <div class="legenda">${k.meta}</div>
+  <div class="legenda" style="margin-top:4px">${k.det}</div>
+  <div style="margin-top:8px"><span class="semaforo sem-${k.s}">${SEM_TXT[k.s]}</span></div>
+</div>`;
+const K = (t, v, meta, verde, amarelo, maior, det) => ({ t, v, meta, s: sem(v, verde, amarelo, maior), det });
+
+function renderExec(ords, notas) {
+  const total = ords.length;
+  const conc = ords.filter(o => o.concluida).length;
+  const prev = ords.filter(o => o.classe === 'Preventiva');
+  const prevC = prev.filter(o => o.concluida).length;
+  const emerg = ords.filter(o => o.classe === 'Emergencial').length;
+  const pend = ords.filter(o => !o.concluida);
+  const crit = pend.filter(o => o.faixa >= 2).length;
+  const com = notas.filter(n => n.temOrdem);
+  const slaBase = com.filter(n => n.sla != null);
+  const slaOk = slaBase.filter(n => n.sla <= CFG.SLA_DIAS).length;
+
+  const kpis = [
+    K('Compliance preventivas', P(prevC, prev.length), 'Meta ≥ 95%', 95, 85, true, `${prevC} de ${prev.length} preventivas concluídas`),
+    K('Taxa de conclusão', P(conc, total), 'Meta ≥ 85%', 85, 70, true, `${conc} de ${total} OS`),
+    K('% Emergenciais', P(emerg, total), 'Meta ≤ 10%', 10, 20, false, `${emerg} de ${total} OS`),
+    K('Backlog crítico + prioridade', P(crit, pend.length), 'Meta ≤ 10%', 10, 25, false, `${crit} de ${pend.length} pendentes`),
+    K('Conversão nota → OS', P(com.length, notas.length), 'Meta ≥ 80%', 80, 60, true, `${com.length} de ${notas.length} notas`),
+    K('SLA triagem ≤ 2d (aprox.)', P(slaOk, slaBase.length), 'Meta ≥ 90%', 90, 70, true, `${slaOk} de ${slaBase.length} notas com OS`)
+  ];
+  document.getElementById('kpi-exec').innerHTML = kpis.map(kpiCard).join('');
+
+  const pior = kpis.find(k => k.s === 'vermelho') || kpis.find(k => k.s === 'amarelo');
+  document.getElementById('frase-exec').textContent = pior
+    ? `${pior.t}: ${pior.det}. Situação: ${SEM_TXT[pior.s].toLowerCase()} (${pior.meta}).`
+    : 'Todos os indicadores estão na meta no filtro atual.';
+
+  const cont = CLASSES.map(c => ords.filter(o => o.classe === c).length);
+  chart('ch-tipo', {
+    type: 'bar',
+    data: { labels: CLASSES, datasets: [{ label: 'OS', data: cont, backgroundColor: CLASS_COR }] },
+    options: { plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true } } }
+  });
+  chart('ch-status', {
+    type: 'doughnut',
+    data: { labels: ['Concluídas', 'Pendentes'], datasets: [{ data: [conc, total - conc], backgroundColor: ['#8FBF6B', '#E0A800'] }] }
+  });
+}
+
+/* ===================== 7. PCM (IW28) ===================== */
+function renderPCM(notas) {
+  const com = notas.filter(n => n.temOrdem);
+  const semOS = notas.filter(n => !n.temOrdem);
+  const slaBase = com.filter(n => n.sla != null);
+  const slaOk = slaBase.filter(n => n.sla <= CFG.SLA_DIAS).length;
+
+  document.getElementById('alerta-sla').innerHTML =
+    `⚠️ <b>SLA preliminar (aproximação):</b> o campo <b>"Modificado em"</b> registra a última alteração da nota, não a primeira análise do PCM. Use o indicador com cautela até existir data de primeira análise.`;
+
+  document.getElementById('stats-pcm').innerHTML = [
+    ['Total de notas', fmtNum(notas.length), 'no filtro atual'],
+    ['Com OS associada', fmtNum(com.length), 'nota → ordem'],
+    ['Sem OS associada', fmtNum(semOS.length), 'aguardando tratamento'],
+    ['Conversão nota → OS', (P(com.length, notas.length) ?? '—') + '%', 'taxa de conversão'],
+    ['SLA ≤ 2d (aprox.)', (P(slaOk, slaBase.length) ?? '—') + '%', `${slaOk} de ${slaBase.length} notas com OS`]
+  ].map(([t, v, d]) => `<div class="stat"><div class="label">${t}</div><div class="v">${v}</div><div class="legenda" style="font-size:11px;color:var(--cinza)">${d}</div></div>`).join('');
+
+  chart('ch-notas-os', {
+    type: 'doughnut',
+    data: { labels: ['Com OS', 'Sem OS'], datasets: [{ data: [com.length, semOS.length], backgroundColor: ['#14628F', '#ADB9CA'] }] }
+  });
+
+  const stKeys = [...new Set(notas.map(n => n.statusKey))].sort();
+  chart('ch-notas-status', {
+    type: 'bar',
+    data: { labels: stKeys, datasets: [{ label: 'Notas', data: stKeys.map(k => notas.filter(n => n.statusKey === k).length), backgroundColor: '#14628F' }] },
+    options: { plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true } } }
+  });
+
+  const top = [...semOS].sort((a, b) => (b.idade ?? -1) - (a.idade ?? -1)).slice(0, 20);
+  document.getElementById('tb-pcm').innerHTML = top.length
+    ? top.map(n => tr([esc(n.id), fmtData(n.dn), `<span class="num">${n.idade ?? '—'}</span>`, faixaBadge(n.idade), esc(n.descricao), esc(n.equip), esc(n.statusKey)])).join('')
+    : `<tr><td class="vazio" colspan="7">Nenhuma nota sem ordem no filtro atual.</td></tr>`;
+}
+
+/* ===================== 8. EXECUÇÃO & BACKLOG (IW38) ===================== */
+function renderExecucao(ords) {
+  const centros = [...new Set(ords.map(o => o.centroKey))].sort();
+  chart('ch-centro', {
+    type: 'bar',
+    data: {
+      labels: centros,
+      datasets: [
+        { label: 'Concluídas', data: centros.map(c => ords.filter(o => o.centroKey === c && o.concluida).length), backgroundColor: '#8FBF6B' },
+        { label: 'Pendentes', data: centros.map(c => ords.filter(o => o.centroKey === c && !o.concluida).length), backgroundColor: '#E0A800' }
+      ]
+    },
+    options: { scales: { x: { stacked: true }, y: { stacked: true, beginAtZero: true } } }
+  });
+
+  const pend = ords.filter(o => !o.concluida);
+  chart('ch-aging', {
+    type: 'bar',
+    data: { labels: FAIXA_LBL, datasets: [{ label: 'Pendentes', data: [0, 1, 2, 3].map(f => pend.filter(o => o.faixa === f).length), backgroundColor: FAIXA_COR }] },
+    options: { plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true } } }
+  });
+  renderTabelaExec(ords);
+}
+function renderTabelaExec(ords) {
+  const termo = norm(document.getElementById('busca').value);
+  const lista = ords
+    .filter(o => !o.concluida || o.classe === 'Emergencial')
+    .filter(o => !termo || norm([o.id, o.equipKey, o.texto, o.centroKey].join(' ')).includes(termo))
+    .sort((a, b) => (b.idade ?? -1) - (a.idade ?? -1));
+  document.getElementById('cont-exec').textContent = `${fmtNum(lista.length)} registros${lista.length > 300 ? ' (exibindo 300)' : ''}`;
+  document.getElementById('tb-exec').innerHTML = lista.slice(0, 300).map(o => tr([
+    esc(o.id), fmtData(o.base), `<span class="num">${o.idade ?? '—'}</span>`, o.concluida ? '—' : faixaBadge(o.idade),
+    esc(o.classe), esc(o.centroKey), esc(o.stSis), esc(o.stUsu), esc(o.equipKey), esc(o.texto)
+  ])).join('') || `<tr><td class="vazio" colspan="10">Nenhum registro.</td></tr>`;
+}
+
+/* ===================== 9. ATIVOS (PARETO) ===================== */
+function renderAtivos(ords, notas) {
+  const mapa = new Map();
+  const get = k => { if (!mapa.has(k)) mapa.set(k, { emerg: 0, corr: 0, notas: 0 }); return mapa.get(k); };
+  ords.forEach(o => {
+    if (o.classe === 'Emergencial') get(o.equipKey).emerg++;
+    else if (o.classe === 'Corretiva Programada') get(o.equipKey).corr++;
+  });
+  notas.forEach(n => get(String(n.equip || 'N/D').trim() || 'N/D').notas++);
+
+  const itens = [...mapa.entries()]
+    .map(([k, v]) => ({ k, ...v, score: v.emerg + v.corr + v.notas }))
+    .filter(i => i.score > 0)
+    .sort((a, b) => b.score - a.score);
+  const top = itens.slice(0, 10);
+  const totalGeral = itens.reduce((s, i) => s + i.score, 0);
+  let acc = 0;
+  const cum = top.map(i => { acc += i.score; return totalGeral ? Math.round(acc / totalGeral * 100) : 0; });
+
+  chart('ch-pareto', {
+    type: 'bar',
+    data: {
+      labels: top.map(i => i.k),
+      datasets: [
+        { label: 'Ocorrências', data: top.map(i => i.score), backgroundColor: '#14628F', yAxisID: 'y' },
+        { type: 'line', label: '% acumulado', data: cum, borderColor: '#D23F71', backgroundColor: '#D23F71', tension: 0.3, yAxisID: 'y1' }
+      ]
+    },
+    options: {
+      scales: {
+        y: { beginAtZero: true, title: { display: true, text: 'Ocorrências' } },
+        y1: { position: 'right', min: 0, max: 100, grid: { drawOnChartArea: false }, ticks: { callback: v => v + '%' } }
+      }
+    }
+  });
+  document.getElementById('tb-ativos').innerHTML = top.map((i, idx) => tr([
+    esc(i.k), `<span class="num">${i.emerg}</span>`, `<span class="num">${i.corr}</span>`,
+    `<span class="num">${i.notas}</span>`, `<span class="num"><b>${i.score}</b></span>`, `<span class="num">${cum[idx]}%</span>`
+  ])).join('') || `<tr><td class="vazio" colspan="6">Sem ocorrências no filtro atual.</td></tr>`;
+}
+
+/* ===================== 10. RENDER GERAL ===================== */
+function render() {
+  const ords = filtrarOrdens();
+  const notas = filtrarNotas();
+  renderExec(ords, notas);
+  renderPCM(notas);
+  renderExecucao(ords);
+  renderAtivos(ords, notas);
+}
+
+/* ===================== 11. DEMONSTRAÇÃO (determinística) ===================== */
+function rng(seed) {
+  return () => {
+    seed |= 0; seed = seed + 0x6D2B79F5 | 0;
+    let t = Math.imul(seed ^ seed >>> 15, 1 | seed);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  };
+}
+function gerarDemo() {
+  const r = rng(42);
+  const pick = a => a[Math.floor(r() * a.length)];
+  const CENTROS = ['ELET-01', 'VAPOR-02', 'MANUT-PROD', 'PREDIT-03', 'INSTR-04'];
+  const EQUIP = ['Compressor AR-01', 'Chiller CH-02', 'Caldeira CD-01', 'Bomba BP-07', 'Envasadora EN-03',
+    'Autoclave AU-02', 'Rotuladora RT-01', 'Torre TR-01', 'QGBT Subestação', 'Sopradora SO-02'];
+  const hoje = dayStart(TODAY);
+
+  RAW_ORD = [];
+  for (let i = 0; i < 90; i++) {
+    const x = r();
+    let tipo, usu;
+    if (x < 0.45) { tipo = 'OM02'; usu = 'OCPG'; }
+    else if (x < 0.70) { tipo = 'OM01'; usu = 'OCPG'; }
+    else if (x < 0.88) { tipo = 'OM01'; usu = 'OCEM'; }
+    else { tipo = 'OM02'; usu = 'OCEM'; }
+    const concl = r() < 0.55;
+    const sis = concl ? pick(['CONF', 'CNPA', 'LIB CONF', 'ENTE CNPA']) : pick(['LIB', 'LIB ENTE', 'ENTE', 'ABER', 'LIB ENCE']);
+    RAW_ORD.push({
+      ordem: String(4000100 + i),
+      dataBase: new Date(hoje - Math.floor(r() * 150) * 86400000),
+      plano: tipo === 'OM02' ? 'PM-' + (100 + Math.floor(r() * 20)) : '',
+      notaAssoc: '',
+      local: 'EUS-' + pick(['UT', 'PR', 'AM', 'LB']) + '-' + String(1 + Math.floor(r() * 12)).padStart(2, '0'),
+      equip: pick(EQUIP),
+      texto: 'Manutenção ' + pick(['preventiva', 'corretiva', 'inspeção', 'lubrificação', 'calibração']),
+      stSis: sis, stUsu: usu, tipo,
+      planej: 'PCM-NE',
+      centro: pick(CENTROS)
+    });
+  }
+
+  RAW_NOTA = [];
+  for (let i = 0; i < 75; i++) {
+    const linked = r() < 0.7;
+    const dn = new Date(hoje - Math.floor(r() * 140) * 86400000);
+    const sla = Math.floor(r() * 8);
+    RAW_NOTA.push({
+      nota: String(3000200 + i),
+      dataNota: dn,
+      ordemAssoc: linked ? String(4000100 + Math.floor(r() * 90)) : '',
+      descricao: pick(['Vazamento', 'Vibração excessiva', 'Falha de partida', 'Alarme de temperatura', 'Solicitação de limpeza']),
+      equip: pick(EQUIP),
+      criador: pick(['J. Silva', 'M. Costa', 'A. Lima']),
+      notificador: pick(['Operação', 'Qualidade', 'Utilidades']),
+      centro: pick(CENTROS),
+      stSis: linked ? 'MSPR ORDA' : pick(['MSPR', 'MSPN', 'MSEN', 'MSIM']),
+      stUsu: pick(['PAPR', '']),
+      modEm: new Date(dn.getTime() + sla * 86400000)
+    });
+  }
+}
+
+/* ===================== 12. EVENTOS ===================== */
+document.querySelectorAll('.aba').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.secao').forEach(s => s.classList.remove('ativa'));
+    document.getElementById(btn.dataset.tab).classList.add('ativa');
+    document.querySelectorAll('.aba').forEach(b => b.setAttribute('aria-selected', String(b === btn)));
+    requestAnimationFrame(() => Object.values(charts).forEach(c => c.resize()));
+  });
+});
+
+const FKEY = { 'f-centro': 'centro', 'f-tipo': 'tipo', 'f-status': 'status', 'f-ini': 'ini', 'f-fim': 'fim' };
+Object.keys(FKEY).forEach(id => {
+  document.getElementById(id).addEventListener('change', e => { F[FKEY[id]] = e.target.value; render(); });
+});
+document.getElementById('f-limpar').addEventListener('click', () => {
+  Object.keys(F).forEach(k => F[k] = '');
+  ['f-centro', 'f-tipo', 'f-status', 'f-ini', 'f-fim'].forEach(id => document.getElementById(id).value = '');
+  render();
+});
+document.getElementById('busca').addEventListener('input', () => renderTabelaExec(filtrarOrdens()));
+
+document.getElementById('file-iw38').addEventListener('change', async e => {
+  const f = e.target.files[0];
+  if (!f) return;
+  try {
+    const { rows, missing } = mapRows(await lerPlanilha(f), SPEC_ORD);
+    RAW_ORD = rows;
+    msg(`IW38 carregada: ${rows.length} ordens.` + (missing.length ? ` Colunas não encontradas: ${missing.join(', ')}.` : ''), missing.length > 0);
+    document.querySelector('.aviso').style.display = 'none';
+    rebuild();
+  } catch (err) { msg('Erro ao ler IW38: ' + err.message, true); }
+});
+document.getElementById('file-iw28').addEventListener('change', async e => {
+  const f = e.target.files[0];
+  if (!f) return;
+  try {
+    const { rows, missing } = mapRows(await lerPlanilha(f), SPEC_NOTA);
+    RAW_NOTA = rows;
+    msg(`IW28 carregada: ${rows.length} notas.` + (missing.length ? ` Colunas não encontradas: ${missing.join(', ')}.` : ''), missing.length > 0);
+    document.querySelector('.aviso').style.display = 'none';
+    rebuild();
+  } catch (err) { msg('Erro ao ler IW28: ' + err.message, true); }
+});
+document.getElementById('btn-demo').addEventListener('click', () => {
+  gerarDemo();
+  document.querySelector('.aviso').style.display = '';
+  msg('Dados de demonstração carregados.');
+  rebuild();
+});
+
+/* ===================== 13. INICIALIZAÇÃO ===================== */
+gerarDemo();
+msg('Dados de demonstração carregados. Use "Carregar IW38/IW28" para processar planilhas reais.');
+rebuild();
+</script>
+</body>
+</html>
